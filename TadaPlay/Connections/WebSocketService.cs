@@ -400,16 +400,23 @@ namespace TadaPlay.Websockets
                 // Another PC logged in to this account. The server closes the socket right after
                 // this message, and reconnecting would only be refused again - so stop here,
                 // before the close frame arrives and HandleConnectionLoss schedules a retry.
-                if (data["type"]?.ToString() == "session_replaced")
+                //
+                // "kicked" (an admin blocked this account) is handled the same way: log out, take
+                // the VPN down and show the server's reason. Reconnecting would be refused too.
+                string messageType = data["type"]?.ToString();
+                if (messageType == "session_replaced" || messageType == "kicked")
                 {
                     _isExplicitlyDisconnected = true;
                     StopReconnectTimer();
                     StopPing();
                     string reason = data["message"]?.ToString();
-                    DebugLogger.Warn($"WebSocketService: Session replaced by a login elsewhere: {reason}");
-                    OnSessionReplaced?.Invoke(this, string.IsNullOrWhiteSpace(reason)
-                        ? "Tài khoản của bạn đã được đăng nhập trên máy khác."
-                        : reason);
+                    bool kicked = messageType == "kicked";
+                    DebugLogger.Warn(kicked
+                        ? $"WebSocketService: Kicked by an admin: {reason}"
+                        : $"WebSocketService: Session replaced by a login elsewhere: {reason}");
+                    OnSessionReplaced?.Invoke(this, !string.IsNullOrWhiteSpace(reason) ? reason
+                        : kicked ? "Bạn đã bị quản trị viên đăng xuất. Tài khoản tạm thời bị khóa, vui lòng liên hệ BTC."
+                        : "Tài khoản của bạn đã được đăng nhập trên máy khác.");
                     return;
                 }
 

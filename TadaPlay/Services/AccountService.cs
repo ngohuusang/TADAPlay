@@ -145,6 +145,14 @@ public class AccountService : IAccountService
 
         if (apiResponse.Success)
         {
+            // The server re-issues the token on every auth (sliding expiry), so store the new
+            // one - otherwise "remember me" would still lapse a fixed time after the last manual
+            // login. Older servers send no token; keep the current one then.
+            if (!string.IsNullOrEmpty(apiResponse.Token))
+            {
+                _appContext.SetJwtTokenSetting(apiResponse.Token);
+            }
+
             var _currentUser = apiResponse.User;
             var vpnProfile = _currentUser?.VpnProfile;
             _appContext.SetCurrentUser(_currentUser);
